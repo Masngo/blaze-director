@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BlazeDirector AI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <h1>BlazeDirector AI</h1>
+        <p>Multi-model generative media orchestration engine powered by Backblaze B2.</p>
+        
+        <div class="card">
+            <textarea id="promptInput" placeholder="Enter your cinematic prompt here..."></textarea>
+            <button onclick="runPipeline()">Orchestrate Media</button>
+        </div>
+
+        <div id="results" class="results hidden">
+            <h3>Pipeline Output</h3>
+            <pre id="outputJson"></pre>
+        </div>
+    </div>
+
+    <script>
+        async function runPipeline() {
+            const prompt = document.getElementById('promptInput').value;
+            const resDiv = document.getElementById('results');
+            const outputJson = document.getElementById('outputJson');
+            
+            outputJson.textContent = "Processing pipeline...";
+            resDiv.classList.remove('hidden');
+
+            try {
+                const response = await fetch('/api/orchestrate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ prompt })
+                });
+                const data = await response.json();
+                outputJson.textContent = JSON.stringify(data, null, 2);
+            } catch (err) {
+                outputJson.textContent = "Error executing pipeline: " + err;
+            }
+        }
+    </script>
+</body>
+</html>
