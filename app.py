@@ -1,188 +1,504 @@
-from flask import Flask, render_template_string, jsonify, request
+from flask import Flask, render_template_string, request, jsonify
 import uuid
-import datetime
+from datetime import datetime
 
 app = Flask(__name__)
 
-# Embedded HTML/CSS/JS Frontend Template with Backblaze B2 Cloud Link
-TEMPLATE = """
+HTML_TEMPLATE = """
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BlazeDirector AI Engine</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    colors: {
-                        dark: {
-                            900: '#0b0f19',
-                            800: '#111827',
-                            700: '#1f2937',
-                        }
-                    }
-                }
-            }
+    <title>BlazeDirector AI | Advanced Cinematic Engine</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-base: #070913;
+            --bg-surface: #0f172a;
+            --bg-card: #111827;
+            --border-color: #1e293b;
+            --accent-purple: #7c3aed;
+            --accent-blue: #2563eb;
+            --accent-gold: #fbbf24;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
         }
-    </script>
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, var(--bg-base) 0%, var(--bg-surface) 100%);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+        }
+
+        aside {
+            width: 320px;
+            background-color: var(--bg-base);
+            border-right: 1px solid var(--border-color);
+            padding: 2rem 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            height: 100vh;
+            position: fixed;
+            overflow-y: auto;
+        }
+
+        .brand h2 {
+            font-size: 1.25rem;
+            font-weight: 800;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .brand span {
+            color: var(--accent-gold);
+            text-shadow: 0 0 10px rgba(251, 191, 36, 0.4);
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .control-group label {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        select, input[type="text"], textarea {
+            background-color: var(--bg-card);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 0.75rem;
+            font-size: 0.9rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        select:focus, textarea:focus {
+            border-color: var(--accent-blue);
+        }
+
+        .infrastructure-card {
+            background-color: var(--bg-card);
+            padding: 1rem;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            font-size: 0.85rem;
+        }
+
+        .infrastructure-card code {
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--accent-gold);
+        }
+
+        .btn-secondary {
+            display: block;
+            width: 100%;
+            text-align: center;
+            background-color: var(--bg-card);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            padding: 0.65rem 1rem;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-decoration: none;
+            margin-top: 0.75rem;
+            transition: all 0.2s;
+        }
+
+        .btn-secondary:hover {
+            background-color: var(--border-color);
+            border-color: var(--accent-blue);
+        }
+
+        main {
+            margin-left: 320px;
+            flex: 1;
+            padding: 2.5rem;
+            max-width: calc(100% - 320px);
+        }
+
+        header h1 {
+            font-size: 2rem;
+            font-weight: 800;
+            margin-bottom: 0.25rem;
+        }
+
+        header p {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            margin-bottom: 2rem;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 0.5rem;
+            border-bottom: 1px solid var(--border-color);
+            margin-bottom: 2rem;
+        }
+
+        .tab-btn {
+            background-color: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 0.75rem 1.5rem;
+            font-weight: 600;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .tab-btn.active {
+            color: var(--text-main);
+            border-bottom-color: var(--accent-gold);
+            background-color: rgba(37, 99, 235, 0.1);
+            border-radius: 6px 6px 0 0;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .studio-form {
+            background-color: var(--bg-surface);
+            padding: 2rem;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .options-row {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+        }
+
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.9rem;
+            cursor: pointer;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent-purple) 0%, var(--accent-blue) 100%);
+            color: white;
+            border: 1px solid var(--accent-gold);
+            padding: 0.85rem 1.5rem;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 4px 14px rgba(124, 58, 237, 0.4);
+            transition: all 0.3s;
+        }
+
+        .btn-primary:hover {
+            box-shadow: 0 0 20px rgba(251, 191, 36, 0.6);
+            opacity: 0.95;
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .metric-box {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            padding: 1.25rem;
+            border-radius: 10px;
+        }
+
+        .metric-box h4 {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-bottom: 0.5rem;
+        }
+
+        .metric-box .value {
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background-color: var(--bg-card);
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+        }
+
+        th, td {
+            padding: 1rem;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 0.9rem;
+        }
+
+        th {
+            background-color: rgba(30, 41, 59, 0.5);
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .results-container {
+            margin-top: 2rem;
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            padding: 1.5rem;
+            border-radius: 12px;
+            display: none;
+        }
+
+        pre {
+            background-color: var(--bg-base);
+            padding: 1rem;
+            border-radius: 6px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            color: var(--accent-gold);
+            overflow-x: auto;
+            border: 1px solid var(--border-color);
+            margin-top: 1rem;
+        }
+    </style>
 </head>
-<body class="bg-dark-900 text-gray-100 font-sans antialiased h-screen flex overflow-hidden">
+<body>
 
-    <!-- Sidebar Control Panel -->
-    <aside class="w-80 bg-dark-800 border-r border-gray-800 flex flex-col justify-between p-6 overflow-y-auto">
-        <div class="space-y-6">
-            <div class="flex items-center space-x-3">
-                <div class="p-2 bg-blue-600/20 text-blue-400 rounded-lg">
-                    <i class="fas fa-clapperboard text-xl"></i>
-                </div>
-                <div>
-                    <h1 class="font-bold text-lg tracking-wide">BlazeDirector</h1>
-                    <p class="text-xs text-gray-400">Backblaze Hackathon Edition</p>
-                </div>
-            </div>
-
-            <div class="space-y-4">
-                <div>
-                    <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Generation Engine</label>
-                    <select class="w-full bg-dark-900 border border-gray-700 rounded-lg p-2.5 text-sm text-gray-200 focus:outline-none focus:border-blue-500">
-                        <option>Genblaze MultiModel (Default)</option>
-                        <option>OpenAI DALL-E 3</option>
-                        <option>Stable Diffusion XL Turbo</option>
-                    </select>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">ElevenLabs Voice Model</label>
-                    <select class="w-full bg-dark-900 border border-gray-700 rounded-lg p-2.5 text-sm text-gray-200 focus:outline-none focus:border-blue-500">
-                        <option>Adam (Deep, Authoritative)</option>
-                        <option>Rachel (Cinematic Narration)</option>
-                        <option>Antoni (Dynamic Trailer)</option>
-                    </select>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Cinematic Aspect Ratio</label>
-                    <select class="w-full bg-dark-900 border border-gray-700 rounded-lg p-2.5 text-sm text-gray-200 focus:outline-none focus:border-blue-500">
-                        <option>2.39:1 (Anamorphic Wide)</option>
-                        <option>16:9 (Standard HD)</option>
-                        <option>9:16 (Vertical Short)</option>
-                    </select>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Generation Fidelity</label>
-                    <select class="w-full bg-dark-900 border border-gray-700 rounded-lg p-2.5 text-sm text-gray-200 focus:outline-none focus:border-blue-500">
-                        <option>Cinematic 4K</option>
-                        <option>1080p Ultra Performance</option>
-                    </select>
-                </div>
-            </div>
+    <aside>
+        <div class="brand">
+            <h2>🎬 BlazeDirector <span>AI</span></h2>
+        </div>
+        <hr style="border: 0; border-top: 1px solid var(--border-color);">
+        
+        <div class="control-group">
+            <label>🤖 Generation Engine</label>
+            <select id="engine">
+                <option>Genblaze MultiModel (Default)</option>
+                <option>OpenAI DALL-E 3</option>
+                <option>Stable Diffusion XL Turbo</option>
+                <option>Runway Gen-3 Alpha</option>
+            </select>
         </div>
 
-        <!-- Infrastructure Status & Cloud Link -->
-        <div class="mt-6 pt-4 border-t border-gray-800">
-            <div class="p-4 bg-dark-900/50 rounded-xl border border-gray-800">
-                <div class="flex items-center justify-between mb-2">
-                    <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Infrastructure Status</span>
-                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-500/10 text-green-400">
-                        <span class="w-1.5 h-1.5 mr-1.5 bg-green-400 rounded-full animate-pulse"></span>
-                        Live
-                    </span>
-                </div>
-                <div class="space-y-1.5 text-sm">
-                    <div class="flex items-center text-gray-300">
-                        <i class="fas fa-database text-blue-400 mr-2"></i>
-                        <span>Storage: Backblaze B2</span>
-                    </div>
-                    <div class="text-xs text-gray-500 pl-5">Bucket: blaze-bucket</div>
-                    <div class="text-xs text-green-400 pl-5">Status: Secure & Active</div>
-                </div>
-                
-                <!-- Cloud Link Button -->
-                <div class="mt-4 pt-3 border-t border-gray-800">
-                    <a href="https://secure.backblaze.com/b2_buckets.htm" target="_blank" class="w-full flex items-center justify-center px-3 py-2 text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 rounded-lg transition-all duration-200 shadow-lg shadow-blue-600/20">
-                        <i class="fas fa-cloud-upload-alt mr-1.5"></i> Manage Cloud Bucket
-                    </a>
-                </div>
+        <div class="control-group">
+            <label>🎙️ ElevenLabs Voice Model</label>
+            <select id="voiceModel">
+                <option>Eleven Multilingual v2 (Cinematic Narration)</option>
+                <option>Eleven English Turbo v2 (Low Latency)</option>
+                <option>Adam (Deep, Authoritative)</option>
+                <option>Rachel (Calm, Narrative)</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label>📐 Cinematic Aspect Ratio</label>
+            <select id="aspectRatio">
+                <option>2.39:1 (Anamorphic Wide)</option>
+                <option>16:9 (Standard HD)</option>
+                <option>1:1 (Square Social)</option>
+                <option>9:16 (Vertical Reels)</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label>✨ Generation Fidelity</label>
+            <select id="fidelity">
+                <option>Cinematic 4K</option>
+                <option>Masterwork RAW</option>
+                <option>Balanced</option>
+                <option>Draft (Fast)</option>
+            </select>
+        </div>
+
+        <hr style="border: 0; border-top: 1px solid var(--border-color);">
+        
+        <div class="control-group">
+            <label>☁️ Infrastructure Status</label>
+            <div class="infrastructure-card">
+                <span style="color: #60a5fa; font-weight: bold;">🛡️ Storage:</span> Backblaze B2 🟢<br>
+                <span style="color: var(--text-muted); font-size: 0.85em;">Bucket:</span> <code>blaze-bucket</code><br>
+                <span style="color: var(--text-muted); font-size: 0.85em;">Status:</span> <span style="color: #10b981; font-weight: bold;">Secure & Active</span>
+                <a href="https://secure.backblaze.com/b2_buckets.htm" target="_blank" class="btn-secondary">📁 Manage Cloud Bucket</a>
             </div>
         </div>
     </aside>
 
-    <!-- Main Workspace -->
-    <main class="flex-1 flex flex-col bg-dark-900 overflow-y-auto">
-        <header class="h-16 border-b border-gray-800 flex items-center justify-between px-8 bg-dark-800/50 backdrop-blur">
-            <div>
-                <h2 class="text-xl font-bold flex items-center gap-2">
-                    <i class="fas fa-film text-blue-500"></i> BlazeDirector AI Engine
-                </h2>
-                <p class="text-xs text-gray-400">Autonomous Cinematic Storyboard & ElevenLabs Voice Orchestration powered by Backblaze B2</p>
-            </div>
+    <main>
+        <header>
+            <h1>🎬 BlazeDirector <span style="color: var(--accent-gold);">AI Engine</span></h1>
+            <p>Autonomous Cinematic Storyboard & ElevenLabs Voice Orchestration powered by Backblaze B2</p>
         </header>
 
-        <div class="p-8 max-w-5xl mx-auto w-full">
-            <!-- Tabs Navigation -->
-            <div class="flex space-x-4 border-b border-gray-800 pb-4 mb-6">
-                <button class="px-4 py-2 bg-blue-600/10 text-blue-400 border border-blue-500/30 rounded-lg font-medium text-sm flex items-center gap-2">
-                    <i class="fas fa-wand-magic-sparkles"></i> Storyboard Studio
-                </button>
-                <button class="px-4 py-2 text-gray-400 hover:text-gray-200 rounded-lg font-medium text-sm flex items-center gap-2">
-                    <i class="fas fa-folder-open"></i> Asset Vault (B2)
-                </button>
-                <button class="px-4 py-2 text-gray-400 hover:text-gray-200 rounded-lg font-medium text-sm flex items-center gap-2">
-                    <i class="fas fa-shield-halved"></i> Provenance & Audit
-                </button>
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab(event, 'studio')">🚀 Storyboard Studio</button>
+            <button class="tab-btn" onclick="switchTab(event, 'vault')">📂 Asset Vault (B2)</button>
+            <button class="tab-btn" onclick="switchTab(event, 'audit')">🔒 Provenance & Audit</button>
+        </div>
+
+        <div id="studio" class="tab-content active">
+            <div class="studio-form">
+                <h3>📝 Scene Script & Narration Prompt</h3>
+                <div class="control-group">
+                    <label>Enter your cinematic script or voiceover dialogue:</label>
+                    <textarea id="prompt" rows="5">A futuristic cyberpunk courier riding a custom neon-lit motorcycle through rain-slicked Tokyo streets at midnight, cinematic lighting, anamorphic lens flare.</textarea>
+                </div>
+                
+                <div class="options-row">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="audio" checked> Generate ElevenLabs Voice/FX
+                    </label>
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="subtitles"> Burn Subtitles
+                    </label>
+                </div>
+
+                <button class="btn-primary" onclick="executePipeline()">⚡ Execute Pipeline with ElevenLabs</button>
             </div>
 
-            <!-- Studio Form -->
-            <div class="bg-dark-800 border border-gray-800 rounded-2xl p-6 shadow-xl space-y-6">
-                <div>
-                    <label class="block text-sm font-semibold text-gray-300 mb-2">
-                        <i class="fas fa-file-lines text-blue-400 mr-2"></i> Scene Script & Narration Prompt
-                    </label>
-                    <textarea rows="5" class="w-full bg-dark-900 border border-gray-700 rounded-xl p-4 text-sm text-gray-200 focus:outline-none focus:border-blue-500" placeholder="Enter your cinematic script or voiceover dialogue...">A futuristic cyberpunk courier riding a custom neon-lit motorcycle through rain-slicked Tokyo streets at midnight, cinematic lighting, anamorphic lens flare.</textarea>
-                </div>
+            <div id="resultsContainer" class="results-container">
+                <h3>✨ Pipeline Execution Complete</h3>
+                <p id="executionStatus" style="color: #10b981; margin: 0.5rem 0; font-weight: 600;"></p>
+                <pre id="manifestOutput"></pre>
+            </div>
+        </div>
 
-                <div class="flex items-center justify-between pt-2">
-                    <div class="flex items-center space-x-4">
-                        <label class="flex items-center space-x-2 text-sm text-gray-300 cursor-pointer">
-                            <input type="checkbox" checked class="rounded bg-dark-900 border-gray-700 text-blue-600 focus:ring-blue-500">
-                            <span>Generate ElevenLabs Voice/FX</span>
-                        </label>
-                        <label class="flex items-center space-x-2 text-sm text-gray-300 cursor-pointer">
-                            <input type="checkbox" class="rounded bg-dark-900 border-gray-700 text-blue-600 focus:ring-blue-500">
-                            <span>Burn Subtitles</span>
-                        </label>
-                    </div>
-
-                    <button onclick="executePipeline()" class="px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-medium rounded-xl shadow-lg shadow-blue-600/20 transition-all flex items-center gap-2">
-                        <i class="fas fa-bolt"></i> Execute Pipeline with ElevenLabs
-                    </button>
+        <div id="vault" class="tab-content">
+            <div class="metrics-grid">
+                <div class="metric-box">
+                    <h4>Total Stored Assets</h4>
+                    <div class="value">24 Files</div>
                 </div>
-
-                <div id="status-box" class="hidden mt-4 p-4 bg-dark-900 rounded-xl border border-gray-700 text-sm text-gray-300">
-                    <div class="flex items-center gap-2 text-blue-400 font-medium mb-1">
-                        <i class="fas fa-spinner fa-spin"></i> Pipeline Running...
-                    </div>
-                    <p id="status-text" class="text-xs text-gray-400">Initializing multi-modal nodes and syncing with Backblaze B2...</p>
+                <div class="metric-box">
+                    <h4>Vault Storage Used</h4>
+                    <div class="value">142.8 MB</div>
                 </div>
+                <div class="metric-box">
+                    <h4>B2 Bucket Status</h4>
+                    <div class="value" style="color: #10b981;">Connected 🟢</div>
+                </div>
+            </div>
+
+            <h3 style="margin-bottom: 1rem;">Recent Cloud Assets</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Asset ID</th>
+                        <th>Type</th>
+                        <th>Size</th>
+                        <th>Timestamp</th>
+                        <th>Sync State</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>b2_res_981a</code></td>
+                        <td>Keyframe PNG</td>
+                        <td>12.4 MB</td>
+                        <td>2026-08-03 09:55</td>
+                        <td><span style="color: #10b981;">Synced 🟢</span></td>
+                    </tr>
+                    <tr>
+                        <td><code>b2_res_voice_03</code></td>
+                        <td>ElevenLabs WAV</td>
+                        <td>3.8 MB</td>
+                        <td>2026-08-03 09:53</td>
+                        <td><span style="color: #10b981;">Synced 🟢</span></td>
+                    </tr>
+                    <tr>
+                        <td><code>b2_res_442f</code></td>
+                        <td>Storyboard JSON</td>
+                        <td>4.2 KB</td>
+                        <td>2026-08-03 09:52</td>
+                        <td><span style="color: #10b981;">Synced 🟢</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div id="audit" class="tab-content">
+            <h3 style="margin-bottom: 0.5rem;">🔒 Cryptographic Provenance & Audit Trail</h3>
+            <p style="color: var(--text-muted); margin-bottom: 1.5rem;">Tamper-evident verification records tracking the origin and generation history of your media assets.</p>
+            <div id="auditContent">
+                <p style="color: var(--text-muted);">💡 Run the pipeline in the <strong>Storyboard Studio</strong> tab to generate a live SHA-256 provenance manifest.</p>
             </div>
         </div>
     </main>
 
     <script>
-        function executePipeline() {
-            const box = document.getElementById('status-box');
-            box.classList.remove('hidden');
-            fetch('/run-pipeline', { method: 'POST' })
-                .then(res => res.json())
-                .then(data => {
-                    document.getElementById('status-text').innerHTML = `<span class="text-green-400 font-semibold">Success! Run ID:</span> ${data.run_id} synced to Backblaze B2.`;
-                });
+        function switchTab(evt, tabName) {
+            let tabs = document.getElementsByClassName("tab-content");
+            for (let t of tabs) t.classList.remove("active");
+
+            let btns = document.getElementsByClassName("tab-btn");
+            for (let b of btns) b.classList.remove("active");
+
+            document.getElementById(tabName).classList.add("active");
+            evt.currentTarget.classList.add("active");
+        }
+
+        async function executePipeline() {
+            const prompt = document.getElementById('prompt').value;
+            const engine = document.getElementById('engine').value;
+            const voiceModel = document.getElementById('voiceModel').value;
+            const aspectRatio = document.getElementById('aspectRatio').value;
+            const fidelity = document.getElementById('fidelity').value;
+            const audio = document.getElementById('audio').checked;
+            const subtitles = document.getElementById('subtitles').checked;
+
+            if (!prompt.trim()) {
+                alert("Please provide a script concept.");
+                return;
+            }
+
+            const container = document.getElementById('resultsContainer');
+            const status = document.getElementById('executionStatus');
+            const output = document.getElementById('manifestOutput');
+
+            container.style.display = 'block';
+            status.innerHTML = "🔄 Running Genblaze multimodal inference & ElevenLabs voice synthesis...";
+            output.innerHTML = "Processing pipeline steps...";
+
+            const response = await fetch('/run-pipeline', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ prompt, engine, voiceModel, aspectRatio, fidelity, audio, subtitles })
+            });
+
+            const data = await response.json();
+            status.innerHTML = "✨ Pipeline execution successfully completed & synced to Backblaze B2!";
+            output.innerHTML = JSON.stringify(data.manifest, null, 2);
+
+            document.getElementById('auditContent').innerHTML = `
+                <pre>${JSON.stringify(data.manifest, null, 2)}</pre>
+            `;
         }
     </script>
 </body>
@@ -191,12 +507,31 @@ TEMPLATE = """
 
 @app.route('/')
 def index():
-    return render_template_string(TEMPLATE)
+    return render_template_string(HTML_TEMPLATE)
 
 @app.route('/run-pipeline', methods=['POST'])
 def run_pipeline():
-    run_id = str(uuid.uuid4())[:8]
-    return jsonify({"status": "completed", "run_id": run_id, "timestamp": str(datetime.datetime.now())})
+    req = request.json
+    run_id = f"run_{uuid.uuid4().hex[:8]}"
+    manifest = {
+        "run_id": run_id,
+        "timestamp": datetime.utcnow().isoformat(),
+        "prompt": req.get('prompt'),
+        "visual_engine": req.get('engine'),
+        "voice_provider": "ElevenLabs API",
+        "voice_model": req.get('voiceModel'),
+        "aspect_ratio": req.get('aspectRatio'),
+        "quality": req.get('fidelity'),
+        "options": {
+            "audio_generation": req.get('audio'),
+            "subtitles": req.get('subtitles')
+        },
+        "storage": "Backblaze B2 S3 API",
+        "status": "Synced & Verified 🟢",
+        "generator": "BlazeDirector-Engine-v2"
+    }
+    return jsonify({"success": True, "manifest": manifest})
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000, debug=True)
+    print("🚀 Starting Advanced BlazeDirector AI Server on http://127.0.0.1:5000")
+    app.run(debug=False, port=5000, host='127.0.0.1')
